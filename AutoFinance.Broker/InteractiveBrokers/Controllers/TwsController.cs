@@ -470,6 +470,17 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
             return await this.GetAccountDetailsAsync(accountId, cancellationToken);
         }
 
+        public async Task<ConcurrentDictionary<string, string>> GetAccountDetailsSnapshotAsync(string accountId)
+        {
+            return await this.twsControllerBase.GetAccountDetailsSnapshotAsync(accountId);
+        }
+
+
+        public async Task<ConcurrentDictionary<string, string>> GetAccountDetailsSnapshotAsync(string accountId, CancellationToken cancellationToken)
+        {
+            return await this.GetAccountDetailsSnapshotAsync(accountId, cancellationToken);
+        }
+
         public async Task<List<ContractDetails>> GetContractAsync(Contract contract)
         {
             return await this.twsControllerBase.GetContractAsync(contract);

@@ -125,6 +125,21 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
         Task<ConcurrentDictionary<string, string>> GetAccountDetailsAsync(string accountId, CancellationToken cancellationToken);
 
         /// <summary>
+        /// Get an account detail snapshot
+        /// </summary>
+        /// <param name="accountId">The account Id</param>
+        /// <returns>The account values</returns>
+        Task<ConcurrentDictionary<string, string>> GetAccountDetailsSnapshotAsync(string accountId);
+
+        /// <summary>
+        /// Get an account detail snapshot
+        /// </summary>
+        /// <param name="accountId">The account Id</param>
+        /// <param name="cancellationToken">The cancellation token used to cancel the request</param>
+        /// <returns>The account values</returns>
+        Task<ConcurrentDictionary<string, string>> GetAccountDetailsSnapshotAsync(string accountId, CancellationToken cancellationToken);
+
+        /// <summary>
         /// Gets a contract by request.
         /// </summary>
         /// <param name="contract">The requested contract.</param>
