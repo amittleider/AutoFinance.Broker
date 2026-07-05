@@ -10,6 +10,7 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
     using AutoFinance.Broker.InteractiveBrokers.Constants;
     using AutoFinance.Broker.InteractiveBrokers.EventArgs;
     using AutoFinance.Broker.InteractiveBrokers.Exceptions;
+    using AutoFinance.Broker.InteractiveBrokers.Models;
     using AutoFinance.Broker.InteractiveBrokers.Wrappers;
     using IBApi;
 
@@ -1030,6 +1031,156 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
                 contract,
                 genericTickList,
                 snapshot,
+                regulatorySnapshot,
+                mktDataOptions);
+
+            return taskSource.Task;
+        }
+
+        /// <summary>
+        /// Gets a one-time market data snapshot for a contract, accumulating all tick data
+        /// (prices, sizes and option computations) until tickSnapshotEnd is received.
+        /// Uses a default timeout of 20 seconds.
+        /// </summary>
+        /// <param name="contract">The contract</param>
+        /// <returns>The accumulated market data snapshot</returns>
+        public Task<MarketDataSnapshot> GetMarketDataSnapshotAsync(Contract contract)
+        {
+            // IB snapshots typically complete after ~11 seconds, when the snapshot window closes
+            CancellationTokenSource tokenSource = new CancellationTokenSource(20 * 1000);
+            return this.GetMarketDataSnapshotAsync(contract, string.Empty, false, null, tokenSource.Token);
+        }
+
+        /// <summary>
+        /// Gets a one-time market data snapshot for a contract, accumulating all tick data
+        /// (prices, sizes and option computations) until tickSnapshotEnd is received.
+        /// If the request is cancelled after partial data was received, the partial snapshot
+        /// is returned with <see cref="MarketDataSnapshot.IsComplete"/> set to false.
+        /// </summary>
+        /// <param name="contract">The contract</param>
+        /// <param name="genericTickList">The generic tick list (ignored by TWS for snapshot requests)</param>
+        /// <param name="regulatorySnapshot">The regulatory snapshot flag</param>
+        /// <param name="mktDataOptions">The market data options</param>
+        /// <param name="cancellationToken">The cancellation token used to cancel the request</param>
+        /// <returns>The accumulated market data snapshot</returns>
+        public Task<MarketDataSnapshot> GetMarketDataSnapshotAsync(
+            Contract contract,
+            string genericTickList,
+            bool regulatorySnapshot,
+            List<TagValue> mktDataOptions,
+            CancellationToken cancellationToken)
+        {
+            int tickerId = this.twsRequestIdGenerator.GetNextRequestId();
+
+            var taskSource = new TaskCompletionSource<MarketDataSnapshot>();
+            var snapshot = new MarketDataSnapshot(tickerId);
+
+            EventHandler<TickPriceEventArgs> tickPriceEventHandler = null;
+            EventHandler<TickSizeEventArgs> tickSizeEventHandler = null;
+            EventHandler<TickOptionComputationEventArgs> tickOptionComputationEventHandler = null;
+            EventHandler<TickSnapshotEndEventArgs> tickSnapshotEndEventHandler = null;
+            EventHandler<ErrorEventArgs> errorEventHandler = null;
+
+            Action unsubscribe = () =>
+            {
+                this.twsCallbackHandler.TickPriceEvent -= tickPriceEventHandler;
+                this.twsCallbackHandler.TickSizeEvent -= tickSizeEventHandler;
+                this.twsCallbackHandler.TickOptionComputationEvent -= tickOptionComputationEventHandler;
+                this.twsCallbackHandler.TickSnapshotEndEvent -= tickSnapshotEndEventHandler;
+                this.twsCallbackHandler.ErrorEvent -= errorEventHandler;
+            };
+
+            tickPriceEventHandler = (sender, args) =>
+            {
+                if (args.TickerId == tickerId)
+                {
+                    snapshot.ApplyTickPrice(args.Field, args.Price);
+                }
+            };
+
+            tickSizeEventHandler = (sender, args) =>
+            {
+                if (args.TickerId == tickerId)
+                {
+                    snapshot.ApplyTickSize(args.Field, args.Size);
+                }
+            };
+
+            tickOptionComputationEventHandler = (sender, args) =>
+            {
+                if (args.TickerId == tickerId)
+                {
+                    snapshot.ApplyOptionComputation(
+                        args.Field,
+                        new OptionGreeks(
+                            args.ImpliedVolatility,
+                            args.Delta,
+                            args.OptPrice,
+                            args.PwDividend,
+                            args.Gamma,
+                            args.Vega,
+                            args.Theta,
+                            args.UndPrice));
+                }
+            };
+
+            tickSnapshotEndEventHandler = (sender, args) =>
+            {
+                if (args.TickerId == tickerId)
+                {
+                    unsubscribe();
+                    snapshot.IsComplete = true;
+                    taskSource.TrySetResult(snapshot);
+                }
+            };
+
+            errorEventHandler = (sender, args) =>
+            {
+                if (args.Id == tickerId)
+                {
+                    // TWS sends informational errors on the request id when serving delayed data
+                    // (10167: "Requested market data is not subscribed. Displaying delayed market data",
+                    //  10089: "Requested market data requires additional subscription for API").
+                    // The snapshot still completes, so keep collecting ticks.
+                    if (args.ErrorCode == 10167 || args.ErrorCode == 10089)
+                    {
+                        return;
+                    }
+
+                    this.CancelMarketData(tickerId);
+                    unsubscribe();
+                    taskSource.TrySetException(new TwsException(args));
+                }
+            };
+
+            cancellationToken.Register(() =>
+            {
+                this.CancelMarketData(tickerId);
+                unsubscribe();
+
+                // If some data arrived before the timeout, return the partial snapshot
+                // instead of throwing.
+                if (snapshot.HasData)
+                {
+                    taskSource.TrySetResult(snapshot);
+                }
+                else
+                {
+                    taskSource.TrySetCanceled();
+                }
+            });
+
+            this.twsCallbackHandler.TickPriceEvent += tickPriceEventHandler;
+            this.twsCallbackHandler.TickSizeEvent += tickSizeEventHandler;
+            this.twsCallbackHandler.TickOptionComputationEvent += tickOptionComputationEventHandler;
+            this.twsCallbackHandler.TickSnapshotEndEvent += tickSnapshotEndEventHandler;
+            this.twsCallbackHandler.ErrorEvent += errorEventHandler;
+
+            this.clientSocket.RequestMarketData(
+                tickerId,
+                contract,
+                genericTickList,
+                true,
                 regulatorySnapshot,
                 mktDataOptions);
 
