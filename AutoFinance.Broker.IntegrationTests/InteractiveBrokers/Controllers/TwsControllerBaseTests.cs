@@ -698,7 +698,7 @@ namespace AutoFinance.Broker.IntegrationTests.InteractiveBrokers.Controllers
 
             marketDataResult.Should().NotBeNull();
             tickPriceEventArgs.Should().NotBeNull();
-            tickPriceEventArgs.TickerId.Should().IsSameOrEqualTo(marketDataResult.TickerId);
+            tickPriceEventArgs.TickerId.Should().Be(marketDataResult.TickerId);
 
             marketDataTypeEventArgs.Should().NotBeNull();
             marketDataTypeEventArgs.MarketDataType.Should().Be(1);
@@ -742,7 +742,7 @@ namespace AutoFinance.Broker.IntegrationTests.InteractiveBrokers.Controllers
 
             marketDataResult.Should().NotBeNull();
             tickPriceEventArgs.Should().NotBeNull();
-            tickPriceEventArgs.TickerId.Should().IsSameOrEqualTo(marketDataResult.TickerId);
+            tickPriceEventArgs.TickerId.Should().Be(marketDataResult.TickerId);
 
             marketDataTypeEventArgs.Should().NotBeNull();
             marketDataTypeEventArgs.MarketDataType.Should().Be(3);
@@ -768,7 +768,7 @@ namespace AutoFinance.Broker.IntegrationTests.InteractiveBrokers.Controllers
 
             pnlEventArgs.Should().NotBeNull();
             pnlResult.Should().NotBeNull();
-            pnlEventArgs.RequestId.Should().IsSameOrEqualTo(pnlResult.RequestId);
+            pnlEventArgs.RequestId.Should().Be(pnlResult.RequestId);
         }
 
         /// <summary>
@@ -794,7 +794,7 @@ namespace AutoFinance.Broker.IntegrationTests.InteractiveBrokers.Controllers
 
             pnlEventArgs.Should().NotBeNull();
             pnlResult.Should().NotBeNull();
-            pnlEventArgs.RequestId.Should().IsSameOrEqualTo(pnlResult.RequestId);
+            pnlEventArgs.RequestId.Should().Be(pnlResult.RequestId);
 
             twsObjectFactory.TwsControllerBase.CancelPnL(pnlResult.RequestId);
 
@@ -852,7 +852,7 @@ namespace AutoFinance.Broker.IntegrationTests.InteractiveBrokers.Controllers
 
             pnlSingleEventArgs.Should().NotBeNull();
             pnlSingleResult.Should().NotBeNull();
-            pnlSingleEventArgs.RequestId.Should().IsSameOrEqualTo(pnlSingleResult.RequestId);
+            pnlSingleEventArgs.RequestId.Should().Be(pnlSingleResult.RequestId);
         }
 
         /// <summary>
@@ -908,7 +908,7 @@ namespace AutoFinance.Broker.IntegrationTests.InteractiveBrokers.Controllers
 
             pnlSingleEventArgs.Should().NotBeNull();
             pnlSingleResult.Should().NotBeNull();
-            pnlSingleEventArgs.RequestId.Should().IsSameOrEqualTo(pnlSingleResult.RequestId);
+            pnlSingleEventArgs.RequestId.Should().Be(pnlSingleResult.RequestId);
 
             twsObjectFactory.TwsControllerBase.CancelPnLSingle(pnlSingleResult.RequestId);
 
