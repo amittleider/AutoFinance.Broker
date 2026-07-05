@@ -5,7 +5,7 @@ resources:
       submodules: true
 
 pool:
-  vmImage: windows-2019
+  vmImage: windows-latest
 
 variables:
   solution: '**/*.sln'
@@ -14,6 +14,8 @@ variables:
 
 steps:
 - task: UseDotNet@2
+  inputs:
+    version: '8.0.x'
 
 - script: |
     dotnet restore
