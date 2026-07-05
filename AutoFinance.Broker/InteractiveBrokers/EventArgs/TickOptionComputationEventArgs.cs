@@ -34,6 +34,14 @@ namespace AutoFinance.Broker.InteractiveBrokers.EventArgs
         {
             this.TickerId = tickerId;
             this.Field = field;
+            this.ImpliedVolatility = impliedVolatility;
+            this.Delta = delta;
+            this.OptPrice = optPrice;
+            this.PwDividend = pwDividend;
+            this.Gamma = gamma;
+            this.Vega = vega;
+            this.Theta = theta;
+            this.UndPrice = undPrice;
         }
 
         /// <summary>

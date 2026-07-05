@@ -9,6 +9,7 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
     using System.Threading.Tasks;
     using AutoFinance.Broker.InteractiveBrokers.Constants;
     using AutoFinance.Broker.InteractiveBrokers.EventArgs;
+    using AutoFinance.Broker.InteractiveBrokers.Models;
     using AutoFinance.Broker.InteractiveBrokers.Wrappers;
     using IBApi;
 
@@ -230,6 +231,34 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
             bool snapshot,
             bool regulatorySnapshot,
             List<TagValue> mktDataOptions);
+
+        /// <summary>
+        /// Gets a one-time market data snapshot for a contract, accumulating all tick data
+        /// (prices, sizes and option computations) until tickSnapshotEnd is received.
+        /// Uses a default timeout of 20 seconds.
+        /// </summary>
+        /// <param name="contract">The contract</param>
+        /// <returns>The accumulated market data snapshot</returns>
+        Task<MarketDataSnapshot> GetMarketDataSnapshotAsync(Contract contract);
+
+        /// <summary>
+        /// Gets a one-time market data snapshot for a contract, accumulating all tick data
+        /// (prices, sizes and option computations) until tickSnapshotEnd is received.
+        /// If the request is cancelled after partial data was received, the partial snapshot
+        /// is returned with <see cref="MarketDataSnapshot.IsComplete"/> set to false.
+        /// </summary>
+        /// <param name="contract">The contract</param>
+        /// <param name="genericTickList">The generic tick list (ignored by TWS for snapshot requests)</param>
+        /// <param name="regulatorySnapshot">The regulatory snapshot flag</param>
+        /// <param name="mktDataOptions">The market data options</param>
+        /// <param name="cancellationToken">The cancellation token used to cancel the request</param>
+        /// <returns>The accumulated market data snapshot</returns>
+        Task<MarketDataSnapshot> GetMarketDataSnapshotAsync(
+            Contract contract,
+            string genericTickList,
+            bool regulatorySnapshot,
+            List<TagValue> mktDataOptions,
+            CancellationToken cancellationToken);
 
         /// <summary>
         /// Cancel market data

@@ -11,6 +11,7 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
     using AutoFinance.Broker.InteractiveBrokers.Constants;
     using AutoFinance.Broker.InteractiveBrokers.EventArgs;
     using AutoFinance.Broker.InteractiveBrokers.Exceptions;
+    using AutoFinance.Broker.InteractiveBrokers.Models;
     using AutoFinance.Broker.InteractiveBrokers.Wrappers;
     using IBApi;
 
@@ -518,6 +519,21 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
             List<TagValue> mktDataOptions)
         {
             return await this.twsControllerBase.RequestMarketDataAsync(contract, genericTickList, snapshot, regulatorySnapshot, mktDataOptions);
+        }
+
+        public async Task<MarketDataSnapshot> GetMarketDataSnapshotAsync(Contract contract)
+        {
+            return await this.twsControllerBase.GetMarketDataSnapshotAsync(contract);
+        }
+
+        public async Task<MarketDataSnapshot> GetMarketDataSnapshotAsync(
+            Contract contract,
+            string genericTickList,
+            bool regulatorySnapshot,
+            List<TagValue> mktDataOptions,
+            CancellationToken cancellationToken)
+        {
+            return await this.twsControllerBase.GetMarketDataSnapshotAsync(contract, genericTickList, regulatorySnapshot, mktDataOptions, cancellationToken);
         }
 
         public void CancelMarketData(int requestId)
