@@ -300,6 +300,98 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
         }
 
         /// <summary>
+        /// Builds a combo (BAG) contract for a multi-leg option strategy, such as a vertical
+        /// spread or butterfly. Each leg is resolved to its IB contract Id through a contract
+        /// details request so that TWS treats all legs as a single linked combo order.
+        /// </summary>
+        /// <param name="underlyingSymbol">The symbol of the underlying, for example "SPY"</param>
+        /// <param name="legs">The option legs of the combo</param>
+        /// <param name="exchange">The exchange to route the combo to</param>
+        /// <param name="currency">The currency of the contract</param>
+        /// <returns>A combo contract which can be traded with a single order</returns>
+        public async Task<Contract> CreateOptionComboContractAsync(
+            string underlyingSymbol,
+            IEnumerable<OptionComboLeg> legs,
+            string exchange = TwsExchange.Smart,
+            string currency = TwsCurrency.Usd)
+        {
+            await this.twsControllerBase.EnsureConnectedAsync();
+
+            var comboLegs = new List<ComboLeg>();
+            foreach (var leg in legs)
+            {
+                Contract legContract = new Contract
+                {
+                    SecType = TwsContractSecType.Option,
+                    Symbol = underlyingSymbol,
+                    Exchange = exchange,
+                    Currency = currency,
+                    LastTradeDateOrContractMonth = leg.LastTradeDateOrContractMonth,
+                    Strike = leg.Strike,
+                    Right = leg.Right,
+                    TradingClass = leg.TradingClass,
+                    Multiplier = leg.Multiplier,
+                };
+
+                string legDescription = $"{underlyingSymbol} {leg.LastTradeDateOrContractMonth} {leg.Strike} {leg.Right}";
+
+                List<ContractDetails> contractDetails = await this.twsControllerBase.GetContractAsync(legContract);
+                var conIds = contractDetails.Select(details => details.Contract.ConId).Distinct().ToList();
+                if (conIds.Count == 0)
+                {
+                    throw new TwsException($"No option contract found for combo leg {legDescription}");
+                }
+
+                if (conIds.Count > 1)
+                {
+                    var tradingClasses = string.Join(", ", contractDetails.Select(details => details.Contract.TradingClass).Distinct());
+                    throw new TwsException($"Multiple option contracts found for combo leg {legDescription} (trading classes: {tradingClasses}). Set the TradingClass on the leg to disambiguate.");
+                }
+
+                comboLegs.Add(new ComboLeg()
+                {
+                    ConId = conIds[0],
+                    Ratio = leg.Ratio,
+                    Action = leg.Action,
+                    Exchange = exchange,
+                });
+            }
+
+            return new Contract()
+            {
+                SecType = TwsContractSecType.Combo,
+                Symbol = underlyingSymbol,
+                Exchange = exchange,
+                Currency = currency,
+                ComboLegs = comboLegs,
+            };
+        }
+
+        /// <summary>
+        /// Places a multi-leg option order (a combo, such as a vertical spread or butterfly)
+        /// as a single native TWS order, so that TWS links all the legs into one trade.
+        /// For limit orders, the limit price is the net price of the whole combo per unit;
+        /// use a negative limit price to receive a net credit.
+        /// </summary>
+        /// <param name="underlyingSymbol">The symbol of the underlying, for example "SPY"</param>
+        /// <param name="legs">The option legs of the combo</param>
+        /// <param name="order">The order to place. The order action applies to the combo as defined by the legs.</param>
+        /// <param name="exchange">The exchange to route the combo to</param>
+        /// <param name="currency">The currency of the contract</param>
+        /// <returns>True if the order was acknowledged, false otherwise</returns>
+        public async Task<bool> PlaceOptionComboOrderAsync(
+            string underlyingSymbol,
+            IEnumerable<OptionComboLeg> legs,
+            Order order,
+            string exchange = TwsExchange.Smart,
+            string currency = TwsCurrency.Usd)
+        {
+            Contract comboContract = await this.CreateOptionComboContractAsync(underlyingSymbol, legs, exchange, currency);
+            int orderId = await this.twsControllerBase.GetNextValidIdAsync();
+            return await this.twsControllerBase.PlaceOrderAsync(orderId, comboContract, order);
+        }
+
+        /// <summary>
         /// Cancels all orders with the given symbol
         /// </summary>
         /// <param name="symbol">The symbol</param>
