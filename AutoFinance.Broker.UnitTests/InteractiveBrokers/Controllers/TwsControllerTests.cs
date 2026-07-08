@@ -96,7 +96,7 @@
         /// </summary>
         /// <returns>A <see cref="Task"/> representing the asynchronous unit test.</returns>
         [Fact]
-        public void ContractDetailsController_Should_ReturnValidContractAsync_UnderNormalCircumstances()
+        public async Task ContractDetailsController_Should_ReturnValidContractAsync_UnderNormalCircumstances()
         {
             // Setup
             // Define the contract input to the contract details controller
@@ -111,96 +111,73 @@
             // The following ContractDetails is the output of the call.
             ContractDetails expectedContractDetails = new ContractDetails();
 
-            // Create a fake request Id generator which always returns a request Id of 1
-            int fakeRequestId = 1;
-            Mock<ITwsRequestIdGenerator> mockTwsRequestIdGenerator = new Mock<ITwsRequestIdGenerator>();
-            mockTwsRequestIdGenerator.Setup(mock => mock.GetNextRequestId()).Returns(fakeRequestId);
+            // Use a real callback handler and echo back whatever request Id the controller
+            // generated. The request Id comes from a process-wide static counter, so the test
+            // must not assume a fixed value for it (doing so made this test order-dependent).
+            var callbackHandler = new TwsCallbackHandler();
 
-            // Mock the callback handler, this one is a bit complex thanks to Tws APIs
-            // It is saying that at any point that TWSCallbackHandler.contractDetails is called, propagate a new event through the TwsCallbackHandler.ContractDetailsEvent event.
-            Mock<ITwsCallbackHandler> mockTwsCallbackHandler = new Mock<ITwsCallbackHandler>();
-            mockTwsCallbackHandler.Setup(mock => mock.contractDetails(It.IsAny<int>(), It.IsAny<ContractDetails>())).Callback<int, ContractDetails>((requestId, contractDetails) =>
-            {
-                mockTwsCallbackHandler.Raise(mock => mock.ContractDetailsEvent += null, null, new ContractDetailsEventArgs(requestId, contractDetails));
-            });
-
-            mockTwsCallbackHandler.Setup(mock => mock.contractDetailsEnd(It.IsAny<int>())).Callback<int>((requestId) =>
-            {
-                mockTwsCallbackHandler.Raise(mock => mock.ContractDetailsEndEvent += null, null, new ContractDetailsEndEventArgs(requestId));
-            });
-
-            // Mock the client socket
             Mock<ITwsClientSocket> mockTwsClientSocket = new Mock<ITwsClientSocket>();
-            mockTwsClientSocket.Setup(mock => mock.ReqContractDetails(fakeRequestId, contract)).Callback(
-                () =>
+            mockTwsClientSocket.Setup(mock => mock.ReqContractDetails(It.IsAny<int>(), contract)).Callback<int, Contract>(
+                (requestId, requestedContract) =>
                 {
-                    mockTwsCallbackHandler.Object.contractDetails(fakeRequestId, expectedContractDetails);
-                    mockTwsCallbackHandler.Object.contractDetailsEnd(fakeRequestId);
+                    callbackHandler.contractDetails(requestId, expectedContractDetails);
+                    callbackHandler.contractDetailsEnd(requestId);
                 });
 
-            TwsControllerBase contractDetailsController = new TwsControllerBase(mockTwsClientSocket.Object, mockTwsCallbackHandler.Object, "mock", 0, 0);
+            TwsControllerBase contractDetailsController = new TwsControllerBase(mockTwsClientSocket.Object, callbackHandler, "mock", 0, 0);
 
             // Call
-            List<ContractDetails> actualContractDetails = contractDetailsController.GetContractAsync(contract).ConfigureAwait(false).GetAwaiter().GetResult();
+            List<ContractDetails> actualContractDetails = await contractDetailsController.GetContractAsync(contract);
 
             // Assert
             actualContractDetails[0].Should().Be(expectedContractDetails);
         }
 
         /// <summary>
-        /// Test that contract details are correctly returned from the ContractDetailsController.
+        /// Test that an order is placed and acknowledged through the TWS openOrder callback.
         /// </summary>
         /// <returns>A <see cref="Task"/> representing the asynchronous unit test.</returns>
         [Fact]
-        public void OrderPlacementController_Should_PlaceOrdersSuccessfully()
+        public async Task OrderPlacementController_Should_PlaceOrdersSuccessfully()
         {
             // Setup
-            // Define the contract input to the contract details controller
+            // Define the contract and order to place
             Contract contract = new Contract();
-            contract.SecType = TwsContractSecType.Future;
-            contract.Symbol = TwsSymbol.Dax;
-            contract.Exchange = TwsExchange.Dtb;
-            contract.Currency = TwsCurrency.Eur;
-            contract.Multiplier = "25";
-            contract.LastTradeDateOrContractMonth = "201806";
+            contract.SecType = TwsContractSecType.Stock;
+            contract.Symbol = "MSFT";
+            contract.Exchange = TwsExchange.Smart;
+            contract.PrimaryExch = TwsExchange.Island;
 
-            // The following ContractDetails is the output of the call.
-            ContractDetails expectedContractDetails = new ContractDetails();
-
-            // Create a fake request Id generator which always returns a request Id of 1
-            int fakeRequestId = 1;
-            Mock<ITwsRequestIdGenerator> mockTwsRequestIdGenerator = new Mock<ITwsRequestIdGenerator>();
-            mockTwsRequestIdGenerator.Setup(mock => mock.GetNextRequestId()).Returns(fakeRequestId);
-
-            // Mock the callback handler, this one is a bit complex thanks to Tws APIs
-            // It is saying that at any point that TWSCallbackHandler.contractDetails is called, propagate a new event through the TwsCallbackHandler.ContractDetailsEvent event.
-            Mock<ITwsCallbackHandler> mockTwsCallbackHandler = new Mock<ITwsCallbackHandler>();
-            mockTwsCallbackHandler.Setup(mock => mock.contractDetails(It.IsAny<int>(), It.IsAny<ContractDetails>())).Callback<int, ContractDetails>((requestId, contractDetails) =>
+            Order order = new Order()
             {
-                mockTwsCallbackHandler.Raise(mock => mock.ContractDetailsEvent += null, null, new ContractDetailsEventArgs(requestId, contractDetails));
-            });
+                Action = TwsOrderActions.Buy,
+                OrderType = TwsOrderType.Limit,
+                TotalQuantity = 1,
+                LmtPrice = 100,
+            };
 
-            mockTwsCallbackHandler.Setup(mock => mock.contractDetailsEnd(It.IsAny<int>())).Callback<int>((requestId) =>
-            {
-                mockTwsCallbackHandler.Raise(mock => mock.ContractDetailsEndEvent += null, null, new ContractDetailsEndEventArgs(requestId));
-            });
+            // The order Id is supplied by the caller (not the static request counter), so this test
+            // is deterministic regardless of how many other tests ran before it.
+            int orderId = 1;
 
-            // Mock the client socket
+            var callbackHandler = new TwsCallbackHandler();
+
+            // Simulate TWS acknowledging the order by raising an openOrder callback in the Submitted state.
             Mock<ITwsClientSocket> mockTwsClientSocket = new Mock<ITwsClientSocket>();
-            mockTwsClientSocket.Setup(mock => mock.ReqContractDetails(fakeRequestId, contract)).Callback(
-                () =>
+            mockTwsClientSocket.Setup(mock => mock.PlaceOrder(orderId, contract, order)).Callback<int, Contract, Order>(
+                (placedOrderId, placedContract, placedOrder) =>
                 {
-                    mockTwsCallbackHandler.Object.contractDetails(fakeRequestId, expectedContractDetails);
-                    mockTwsCallbackHandler.Object.contractDetailsEnd(fakeRequestId);
+                    callbackHandler.openOrder(placedOrderId, placedContract, placedOrder, new OrderState() { Status = TwsOrderStatus.Submitted });
                 });
 
-            TwsControllerBase contractDetailsController = new TwsControllerBase(mockTwsClientSocket.Object, mockTwsCallbackHandler.Object, "mock", 0, 0);
+            TwsControllerBase orderPlacementController = new TwsControllerBase(mockTwsClientSocket.Object, callbackHandler, "mock", 0, 0);
 
             // Call
-            List<ContractDetails> actualContractDetails = contractDetailsController.GetContractAsync(contract).ConfigureAwait(false).GetAwaiter().GetResult();
+            bool orderAck = await orderPlacementController.PlaceOrderAsync(orderId, contract, order);
 
             // Assert
-            actualContractDetails[0].Should().Be(expectedContractDetails);
+            orderAck.Should().BeTrue();
+            mockTwsClientSocket.VerifyAll();
         }
 
         [Fact]
