@@ -11,5 +11,10 @@ namespace AutoFinance.Broker.InteractiveBrokers.Constants
         /// Good till close order string
         /// </summary>
         public const string GoodTillClose = "GTC";
+
+        /// <summary>
+        /// Day order string
+        /// </summary>
+        public const string Day = "DAY";
     }
 }
