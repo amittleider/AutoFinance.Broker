@@ -161,10 +161,12 @@ namespace AutoFinance.Broker.IntegrationTests.InteractiveBrokers.Controllers
             double longStrike = strikes[(strikes.Count / 2) + 1];
 
             // Sell the lower strike call, buy the higher strike call
+            // TradingClass is set to the underlying symbol to disambiguate from adjusted
+            // (non-standard) option listings, e.g. "2MSFT", that can share the same expiry/strike/right.
             var legs = new List<OptionComboLeg>
             {
-                new OptionComboLeg(TwsOrderActions.Sell, 1, expiry, shortStrike, TwsOptionRight.Call),
-                new OptionComboLeg(TwsOrderActions.Buy, 1, expiry, longStrike, TwsOptionRight.Call),
+                new OptionComboLeg(TwsOrderActions.Sell, 1, expiry, shortStrike, TwsOptionRight.Call) { TradingClass = "MSFT" },
+                new OptionComboLeg(TwsOrderActions.Buy, 1, expiry, longStrike, TwsOptionRight.Call) { TradingClass = "MSFT" },
             };
 
             // Buy 2 spreads for a credit of at least 0.05 per spread (negative price = credit)
@@ -175,6 +177,60 @@ namespace AutoFinance.Broker.IntegrationTests.InteractiveBrokers.Controllers
                 TotalQuantity = 2,
                 LmtPrice = -0.05,
                 Tif = TwsTimeInForce.Day,
+            };
+
+            bool placed = await twsController.PlaceOptionComboOrderAsync("MSFT", legs, order);
+
+            placed.Should().BeTrue();
+
+            await twsController.DisconnectAsync();
+        }
+
+        /// <summary>
+        /// Places a vertical credit spread (a bear call spread) as a single native combo order
+        /// with Transmit = false, so the order is staged in TWS but not sent to the exchange.
+        /// </summary>
+        /// <returns>A <see cref="Task"/> representing the asynchronous unit test.</returns>
+        [Fact]
+        public async Task Should_PlaceOptionComboOrder_BearCallSpread_NoTransmit()
+        {
+            TwsObjectFactory twsObjectFactory = new TwsObjectFactory("localhost", TestConstants.Port, 1);
+            ITwsController twsController = twsObjectFactory.TwsController;
+
+            await twsController.EnsureConnectedAsync();
+
+            // Find a valid expiry from the option chain first
+            var underlyingContract = new Contract
+            {
+                SecType = TwsContractSecType.Stock,
+                Symbol = "MSFT",
+                Exchange = TwsExchange.Smart,
+                Currency = TwsCurrency.Usd,
+            };
+            var underlyingDetails = await twsController.GetContractAsync(underlyingContract);
+            var optionParameters = await twsController.RequestSecurityDefinitionOptionParameters("MSFT", string.Empty, TwsContractSecType.Stock, underlyingDetails.First().Contract.ConId);
+            var smartParameters = optionParameters.First(p => p.Exchange == TwsExchange.Smart);
+            string expiry = smartParameters.Expirations.OrderBy(e => e).First();
+            var strikes = smartParameters.Strikes.OrderBy(s => s).ToList();
+            double shortStrike = strikes[strikes.Count / 2];
+            double longStrike = strikes[(strikes.Count / 2) + 1];
+
+            // Sell the lower strike call, buy the higher strike call
+            var legs = new List<OptionComboLeg>
+            {
+                new OptionComboLeg(TwsOrderActions.Sell, 1, expiry, shortStrike, TwsOptionRight.Call) { TradingClass = "MSFT" },
+                new OptionComboLeg(TwsOrderActions.Buy, 1, expiry, longStrike, TwsOptionRight.Call) { TradingClass = "MSFT" },
+            };
+
+            // Buy 2 spreads for a credit of at least 0.05 per spread (negative price = credit), but don't transmit
+            Order order = new Order
+            {
+                Action = TwsOrderActions.Buy,
+                OrderType = TwsOrderType.Limit,
+                TotalQuantity = 2,
+                LmtPrice = -0.05,
+                Tif = TwsTimeInForce.Day,
+                Transmit = false,
             };
 
             bool placed = await twsController.PlaceOptionComboOrderAsync("MSFT", legs, order);
