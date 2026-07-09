@@ -645,6 +645,15 @@ namespace AutoFinance.Broker.InteractiveBrokers.Controllers
         /// <returns>True if the order was acknowledged, false otherwise</returns>
         public Task<bool> PlaceOrderAsync(int orderId, Contract contract, Order order, CancellationToken cancellationToken)
         {
+            if (!order.Transmit)
+            {
+                // An untransmitted order is staged locally in TWS and never reaches the
+                // Submitted/PreSubmitted status that the acknowledgement callback below waits
+                // for, so there is nothing to await here.
+                this.clientSocket.PlaceOrder(orderId, contract, order);
+                return Task.FromResult(true);
+            }
+
             var taskSource = new TaskCompletionSource<bool>();
 
             EventHandler<OpenOrderEventArgs> openOrderEventCallback = null;
