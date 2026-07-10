@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>OpenTws</PackageId>
+    <Description>Async wrapper around the Interactive Brokers TWS API. Makes the multithreaded, callback-based TWS programming model look single-threaded. Unofficial; not affiliated with Interactive Brokers. Previously published as AutoFinance.Broker.</Description>
+    <PackageProjectUrl>https://github.com/OpenTWS/opentws-dotnet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/OpenTWS/opentws-dotnet</RepositoryUrl>
+    <PackageTags>interactive-brokers;tws;ibkr;trading;api;async</PackageTags>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    <NoWarn>1701;1702;SA1313</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="stylecop.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <AdditionalFiles Include="stylecop.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
+    <PackageReference Include="StyleCop.Analyzers" Version="1.1.118">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenTws.IbApi" Version="9.79.1" />
+  </ItemGroup>
+</Project>
