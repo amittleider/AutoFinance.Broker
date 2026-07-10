@@ -177,11 +177,11 @@ int orderId = await twsController.GetNextValidIdAsync();
 bool orderAck = await twsController.PlaceOrderAsync(orderId, comboContract, order);
 ```
 
-Check out the tests in [TwsControllerBaseTests.cs](AutoFinance.Broker.IntegrationTests/InteractiveBrokers/Controllers/TwsControllerBaseTests.cs) and [TwsControllerTests.cs](AutoFinance.Broker.IntegrationTests/InteractiveBrokers/Controllers/TwsControllerTests.cs) for more examples. A full list of implemented APIs can be found in [the TwsController](AutoFinance.Broker/InteractiveBrokers/Controllers/TwsController.cs).
+Check out the tests in [TwsControllerBaseTests.cs](OpenTws.IntegrationTests/InteractiveBrokers/Controllers/TwsControllerBaseTests.cs) and [TwsControllerTests.cs](OpenTws.IntegrationTests/InteractiveBrokers/Controllers/TwsControllerTests.cs) for more examples. A full list of implemented APIs can be found in [the TwsController](OpenTws/InteractiveBrokers/Controllers/TwsController.cs).
 
 ## How it works
 
-The official IB client is callback-based: you send a request on one channel and the results arrive later on other channels, on a different thread. Each method in [TwsControllerBase](AutoFinance.Broker/InteractiveBrokers/Controllers/TwsControllerBase.cs) bridges the two styles: it subscribes to the callbacks belonging to its request, sends the request, and completes a `Task` when the matching end-of-response callback arrives.
+The official IB client is callback-based: you send a request on one channel and the results arrive later on other channels, on a different thread. Each method in [TwsControllerBase](OpenTws/InteractiveBrokers/Controllers/TwsControllerBase.cs) bridges the two styles: it subscribes to the callbacks belonging to its request, sends the request, and completes a `Task` when the matching end-of-response callback arrives.
 
 A few design notes so you know what you're getting:
 
@@ -201,7 +201,7 @@ If you want the same idea in Python, [ib_async](https://github.com/ib-api-reload
 
 ## Build
 
-[![Build Status](https://dev.azure.com/amittleider/AutoFinance.Broker/_apis/build/status/amittleider.AutoFinance.Broker?branchName=master)](https://dev.azure.com/amittleider/AutoFinance.Broker/_build/latest?definitionId=5&branchName=master)
+[![build](https://github.com/OpenTWS/opentws-dotnet/actions/workflows/build.yml/badge.svg)](https://github.com/OpenTWS/opentws-dotnet/actions/workflows/build.yml)
 
 ## Disclaimer
 

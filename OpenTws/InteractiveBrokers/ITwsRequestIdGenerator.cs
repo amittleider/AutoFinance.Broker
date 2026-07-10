@@ -1,0 +1,16 @@
+﻿// Licensed under the Apache License, Version 2.0.
+
+namespace OpenTws.InteractiveBrokers.Controllers
+{
+    /// <summary>
+    /// Interface to obtain the next request Id for TWS
+    /// </summary>
+    public interface ITwsRequestIdGenerator
+    {
+        /// <summary>
+        /// Get the next request Id
+        /// </summary>
+        /// <returns>The next valid request Id for TWS</returns>
+        int GetNextRequestId();
+    }
+}
